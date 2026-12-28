@@ -54,6 +54,8 @@ export function StrategyDetailDrawer() {
       "etf-mean-reversion": "etf-mean-reversion",
       "price-momentum": "price-momentum",
       "pairs-trading": "pairs-trading",
+      "crypto-momentum": "crypto-momentum",
+      "crypto-volatility": "crypto-volatility",
     };
     const btId = mapping[strategy.id];
     if (btId) {
@@ -115,7 +117,7 @@ export function StrategyDetailDrawer() {
   const compareFull = compareList.length >= 4 && !inCompare;
   const isFavorite = favorites.includes(strategy.id);
 
-  const backtestable = ["single-moving-average", "two-moving-averages", "three-moving-averages", "channel", "etf-mean-reversion", "price-momentum", "pairs-trading", "bollinger-bands", "rsi-mean-reversion", "macd-crossover"].includes(strategy.id);
+  const backtestable = ["single-moving-average", "two-moving-averages", "three-moving-averages", "channel", "etf-mean-reversion", "price-momentum", "pairs-trading", "bollinger-bands", "rsi-mean-reversion", "macd-crossover", "crypto-momentum", "crypto-volatility"].includes(strategy.id);
 
   return (
     <Sheet open={detailOpen} onOpenChange={(o) => !o && closeDetail()}>

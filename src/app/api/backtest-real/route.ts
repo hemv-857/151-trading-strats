@@ -33,6 +33,12 @@ export async function POST(req: NextRequest) {
     if (!def) {
       return NextResponse.json({ error: `Unknown strategy: ${strategyId}` }, { status: 404 });
     }
+    if (def.id === "crypto-momentum" || def.id === "crypto-volatility") {
+      return NextResponse.json(
+        { error: "Cross-sectional crypto strategies require multi-asset data and cannot run on single-symbol real data" },
+        { status: 400 },
+      );
+    }
 
     // Fetch real price history from Yahoo Finance directly
     const bars = Math.min(Math.max(Math.floor(params?.bars ?? 500), 50), 2000);

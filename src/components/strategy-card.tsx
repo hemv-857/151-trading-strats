@@ -20,6 +20,8 @@ const BACKTESTABLE_IDS = new Set([
   "bollinger-bands",
   "rsi-mean-reversion",
   "macd-crossover",
+  "crypto-momentum",
+  "crypto-volatility",
 ]);
 
 function RiskMeter({ level }: { level: number }) {
