@@ -1,6 +1,8 @@
 // Backtest computation engine - synthetic price generation + strategy execution
 // Uses geometric Brownian motion with optional regime features for realistic simulation.
 
+import { CRYPTO_BACKTEST_STRATEGIES } from "./crypto-backtest";
+
 export interface PricePoint {
   t: number;        // index
   date: string;     // label
@@ -40,6 +42,13 @@ export interface BacktestMetrics {
   calmar: number;
 }
 
+export interface BacktestVariant {
+  id: string;
+  name: string;
+  equity: EquityPoint[];
+  metrics: BacktestMetrics;
+}
+
 export interface BacktestResult {
   equity: EquityPoint[];
   trades: TradeRecord[];
@@ -48,6 +57,7 @@ export interface BacktestResult {
   params: Record<string, number | string>;
   strategyId: string;
   strategyName: string;
+  variants?: BacktestVariant[];
 }
 
 export interface PriceSeries {
@@ -955,6 +965,7 @@ export const BACKTEST_STRATEGIES: BacktestDef[] = [
     ],
     run: (p) => backtestMACD({ ...p, startPrice: 100, initialCapital: 100000 }),
   },
+  ...CRYPTO_BACKTEST_STRATEGIES,
 ];
 
 export function getBacktestDef(id: string): BacktestDef | undefined {

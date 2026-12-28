@@ -29,10 +29,22 @@ export function BacktestView() {
   });
   const def = BACKTEST_STRATEGIES.find((b) => b.id === selectedId)!;
   const [params, setParams] = React.useState<Record<string, number>>({});
-  const [result, setResult] = React.useState<BacktestResult | null>(null);
+  const [baseResult, setBaseResult] = React.useState<BacktestResult | null>(null);
+  const [variantId, setVariantId] = React.useState("long-only");
   const [loading, setLoading] = React.useState(false);
   const [useRealData, setUseRealData] = React.useState(false);
   const [symbol, setSymbol] = React.useState("SPY");
+  // Cross-sectional crypto strategies only run on the multi-asset synthetic engine, not single-symbol Yahoo data.
+  const supportsRealData = !["crypto-momentum", "crypto-volatility"].includes(def.id);
+  const realDataActive = useRealData && supportsRealData;
+
+  const result = React.useMemo(() => {
+    if (!baseResult) return null;
+    const variant = baseResult.variants?.find((v) => v.id === variantId);
+    return variant ? { ...baseResult, equity: variant.equity, metrics: variant.metrics } : baseResult;
+  }, [baseResult, variantId]);
+  const benchmarkLabel =
+    typeof baseResult?.params.benchmark === "string" ? baseResult.params.benchmark : "Buy & Hold";
 
   // Initialize params when strategy changes
   React.useEffect(() => {
@@ -45,8 +57,8 @@ export function BacktestView() {
   const runBacktest = React.useCallback(async () => {
     setLoading(true);
     try {
-      const endpoint = useRealData ? "/api/backtest-real" : "/api/backtest";
-      const body = useRealData
+      const endpoint = realDataActive ? "/api/backtest-real" : "/api/backtest";
+      const body = realDataActive
         ? { strategyId: selectedId, params, symbol }
         : { strategyId: selectedId, params };
       const res = await fetch(endpoint, {
@@ -57,14 +69,15 @@ export function BacktestView() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Backtest failed");
       const data = json as BacktestResult;
-      setResult(data);
-      toast.success(`Backtest complete · ${(data.metrics.totalReturn * 100).toFixed(1)}% return${useRealData ? ` on ${symbol}` : ""}`);
+      setBaseResult(data);
+      setVariantId(data.variants?.[0]?.id ?? "long-only");
+      toast.success(`Backtest complete · ${(data.metrics.totalReturn * 100).toFixed(1)}% return${realDataActive ? ` on ${symbol}` : ""}`);
     } catch (e: any) {
       toast.error(e?.message || "Backtest failed");
     } finally {
       setLoading(false);
     }
-  }, [selectedId, params, useRealData, symbol]);
+  }, [selectedId, params, realDataActive, symbol]);
 
   // Auto-run on first load / strategy change
   React.useEffect(() => {
@@ -86,31 +99,35 @@ export function BacktestView() {
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* Real data toggle */}
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
-              <button
-                onClick={() => { setUseRealData(false); }}
-                className={cn("text-[11px] font-medium transition-colors", !useRealData ? "text-primary" : "text-muted-foreground")}
-              >
-                Synthetic
-              </button>
-              <span className="text-muted-foreground/30">/</span>
-              <button
-                onClick={() => { setUseRealData(true); }}
-                className={cn("text-[11px] font-medium transition-colors", useRealData ? "text-emerald-400" : "text-muted-foreground")}
-              >
-                Real Data
-              </button>
-            </div>
-            {useRealData && (
-              <select
-                value={symbol}
-                onChange={(e) => setSymbol(e.target.value)}
-                className="rounded-md border border-border bg-card px-2 py-1.5 text-xs"
-              >
-                {["SPY","QQQ","IWM","DIA","AAPL","MSFT","GOOGL","AMZN","TSLA","NVDA","META","JPM","BAC","XOM","CVX","GLD","TLT","XLE","XLF","XLK"].map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+            {supportsRealData && (
+              <>
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
+                  <button
+                    onClick={() => { setUseRealData(false); }}
+                    className={cn("text-[11px] font-medium transition-colors", !useRealData ? "text-primary" : "text-muted-foreground")}
+                  >
+                    Synthetic
+                  </button>
+                  <span className="text-muted-foreground/30">/</span>
+                  <button
+                    onClick={() => { setUseRealData(true); }}
+                    className={cn("text-[11px] font-medium transition-colors", useRealData ? "text-emerald-400" : "text-muted-foreground")}
+                  >
+                    Real Data
+                  </button>
+                </div>
+                {realDataActive && (
+                  <select
+                    value={symbol}
+                    onChange={(e) => setSymbol(e.target.value)}
+                    className="rounded-md border border-border bg-card px-2 py-1.5 text-xs"
+                  >
+                    {["SPY","QQQ","IWM","DIA","AAPL","MSFT","GOOGL","AMZN","TSLA","NVDA","META","JPM","BAC","XOM","CVX","GLD","TLT","XLE","XLF","XLK"].map(s => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                )}
+              </>
             )}
             <Button onClick={runBacktest} disabled={loading} className="gap-2">
               {loading ? <Icons.Loader2 className="h-4 w-4 animate-spin" /> : <Icons.Play className="h-4 w-4" />}
@@ -232,6 +249,24 @@ export function BacktestView() {
             </div>
           ) : result ? (
             <div className="p-4 sm:p-6 space-y-4">
+              {result.variants && result.variants.length > 1 && (
+                <div className="flex items-center gap-1.5">
+                  {result.variants.map((v) => (
+                    <button
+                      key={v.id}
+                      onClick={() => setVariantId(v.id)}
+                      className={cn(
+                        "rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                        variantId === v.id
+                          ? "bg-primary/10 text-primary border-primary/30"
+                          : "border-border text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                      )}
+                    >
+                      {v.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               {/* Metrics row */}
               <MetricsGrid metrics={result.metrics} />
 
@@ -242,14 +277,17 @@ export function BacktestView() {
                     <h3 className="text-sm font-semibold flex items-center gap-1.5">
                       <Icons.LineChart className="h-3.5 w-3.5 text-primary" /> Equity Curve
                     </h3>
-                    <p className="text-[11px] text-muted-foreground">Strategy vs Buy &amp; Hold benchmark</p>
+                    <p className="text-[11px] text-muted-foreground">Strategy vs {benchmarkLabel} benchmark</p>
                   </div>
                   <div className="flex items-center gap-3 text-[11px] font-mono">
                     <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Strategy</span>
-                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-muted-foreground" /> B&amp;H</span>
+                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-muted-foreground" /> {benchmarkLabel}</span>
                   </div>
                 </div>
-                <ChartContainer config={chartConfig} className="aspect-[2.4/1] w-full">
+                <ChartContainer
+                  config={{ ...chartConfig, benchmark: { ...chartConfig.benchmark, label: benchmarkLabel } }}
+                  className="aspect-[2.4/1] w-full"
+                >
                   <AreaChart data={result.equity} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
                     <defs>
                       <linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1">

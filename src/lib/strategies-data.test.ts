@@ -3,8 +3,8 @@ import { STRATEGIES, ASSET_CLASSES, getStrategyById, getStrategiesByCategory, ge
 
 describe("Strategies Data", () => {
   describe("STRATEGIES array", () => {
-    it("has 155 strategies", () => {
-      expect(STRATEGIES).toHaveLength(155);
+    it("has 157 strategies", () => {
+      expect(STRATEGIES).toHaveLength(157);
     });
 
     it("each strategy has required fields", () => {
